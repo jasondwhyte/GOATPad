@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:re_editor/re_editor.dart' show CodeEditorTapRegion;
 
 import '../notepad/notepad.dart';
 import '../notes/mode_detector.dart';
@@ -228,10 +229,7 @@ class NotepadScreen extends StatelessWidget {
       height: 34,
       color: theme.colorScheme.surfaceContainer,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      // Clicking a selector here would otherwise give it the keyboard, and
-      // keep it after its menu closes: Backspace then does nothing and Space
-      // opens the menu again. Typing always belongs to the note.
-      child: ExcludeFocus(
+      child: _KeepsKeyboardWithNote(
         child: Row(
           children: [
             DropdownButton<NoteMode>(
@@ -297,3 +295,23 @@ class NotepadScreen extends StatelessWidget {
 
 /// "1 line", "2 lines".
 String _count(int n, String noun) => '$n ${n == 1 ? noun : '${noun}s'}';
+
+/// Keeps the keyboard with the note's editor while [child]'s controls are
+/// used. Otherwise a click on a status-bar selector takes the keyboard from
+/// the editor (which lets go of it on a click outside itself) and gives it
+/// to the selector, which keeps it after its menu closes: Backspace then
+/// does nothing and Space opens the menu again.
+class _KeepsKeyboardWithNote extends StatelessWidget {
+  const _KeepsKeyboardWithNote({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    // The tap regions count a click here as inside either editor, so it
+    // keeps focus; ExcludeFocus stops the selectors taking focus themselves.
+    return TextFieldTapRegion(
+      child: CodeEditorTapRegion(child: ExcludeFocus(child: child)),
+    );
+  }
+}
