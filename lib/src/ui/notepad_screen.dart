@@ -228,43 +228,48 @@ class NotepadScreen extends StatelessWidget {
       height: 34,
       color: theme.colorScheme.surfaceContainer,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(
-        children: [
-          DropdownButton<NoteMode>(
-            value: note.guess.mode,
-            isDense: true,
-            underline: const SizedBox(),
-            style: small,
-            items: [
-              for (final mode in NoteMode.values)
-                DropdownMenuItem(value: mode, child: Text(mode.label)),
-            ],
-            onChanged: (mode) => notepad.setMode(note, mode!),
-          ),
-          if (note.guess.mode == NoteMode.code) ...[
-            const SizedBox(width: 16),
-            DropdownButton<String>(
-              value: note.guess.language,
+      // Clicking a selector here would otherwise give it the keyboard, and
+      // keep it after its menu closes: Backspace then does nothing and Space
+      // opens the menu again. Typing always belongs to the note.
+      child: ExcludeFocus(
+        child: Row(
+          children: [
+            DropdownButton<NoteMode>(
+              value: note.guess.mode,
               isDense: true,
               underline: const SizedBox(),
               style: small,
               items: [
-                for (final language in languages)
-                  DropdownMenuItem(
-                    value: language,
-                    child: Text(languageLabel(language)),
-                  ),
+                for (final mode in NoteMode.values)
+                  DropdownMenuItem(value: mode, child: Text(mode.label)),
               ],
-              onChanged: (language) => notepad.setLanguage(note, language!),
+              onChanged: (mode) => notepad.setMode(note, mode!),
+            ),
+            if (note.guess.mode == NoteMode.code) ...[
+              const SizedBox(width: 16),
+              DropdownButton<String>(
+                value: note.guess.language,
+                isDense: true,
+                underline: const SizedBox(),
+                style: small,
+                items: [
+                  for (final language in languages)
+                    DropdownMenuItem(
+                      value: language,
+                      child: Text(languageLabel(language)),
+                    ),
+                ],
+                onChanged: (language) => notepad.setLanguage(note, language!),
+              ),
+            ],
+            const Spacer(),
+            Text(
+              '${_count(lines, 'line')} · '
+              '${_count(note.text.length, 'character')}',
+              style: small?.copyWith(color: theme.colorScheme.outline),
             ),
           ],
-          const Spacer(),
-          Text(
-            '${_count(lines, 'line')} · '
-            '${_count(note.text.length, 'character')}',
-            style: small?.copyWith(color: theme.colorScheme.outline),
-          ),
-        ],
+        ),
       ),
     );
   }

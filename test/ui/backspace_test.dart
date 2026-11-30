@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
@@ -64,20 +65,16 @@ void main() {
     }, variant: _desktop);
   }
 
-  /// Focuses the type selector, as clicking it does before its menu opens.
+  /// Tries to give the type selector the keyboard, as clicking it would.
   void focusSelector(WidgetTester tester) {
     final selector = find.byType(DropdownButton<NoteMode>);
     final focus = find.descendant(of: selector, matching: find.byType(Focus));
     Focus.of(tester.element(focus.first)).requestFocus();
   }
 
-  /// Whether keyboard focus is in the note's editor.
+  /// Whether the keyboard goes to the note's editor.
   bool focusInEditor() {
     final context = FocusManager.instance.primaryFocus?.context;
-    debugPrint(
-      'Primary focus: ${FocusManager.instance.primaryFocus} '
-      '(${context?.widget.runtimeType})',
-    );
     if (context == null) return false;
     var inEditor = false;
     context.visitAncestorElements((element) {
@@ -88,86 +85,82 @@ void main() {
     return inEditor;
   }
 
+  /// Steps past the first character and deletes it with Backspace.
+  Future<void> deleteFirstCharacter(WidgetTester tester) async {
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await _settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await _settle(tester);
+  }
+
   for (final mode in NoteMode.values) {
-    testWidgets('after picking ${mode.label} in the type selector, keys go '
-        'to the note', (tester) async {
+    testWidgets('the type selector never takes the keyboard from a '
+        '${mode.label} note', (tester) async {
+      final notepad = await _pumpApp(tester);
+      final note = notepad.selected!;
+      notepad.setMode(note, mode);
+      await _settle(tester);
+      expect(focusInEditor(), isTrue);
+
+      focusSelector(tester);
+      await _settle(tester);
+      expect(focusInEditor(), isTrue, reason: 'the selector took the keyboard');
+
+      // Space doesn't open the selector's menu.
+      final items = find.byType(DropdownMenuItem<NoteMode>);
+      final closed = items.evaluate().length;
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await _settle(tester);
+      expect(items, findsNWidgets(closed), reason: 'Space opened the menu');
+
+      await deleteFirstCharacter(tester);
+      expect(note.text, isNot(contains('Shopping')));
+      await _finish(tester);
+    }, variant: _desktop);
+
+    testWidgets('after picking ${mode.label} in the type selector, the '
+        'keyboard stays with the note', (tester) async {
       final notepad = await _pumpApp(tester);
       final note = notepad.selected!;
       final other = NoteMode.values.firstWhere((m) => m != mode);
       if (note.guess.mode == mode) notepad.setMode(note, other);
       await _settle(tester);
 
+      // As the selector does: it tries to take focus, then changes the mode.
       focusSelector(tester);
       await tester.pump();
       notepad.setMode(note, mode);
       await _settle(tester);
-      await tester.pump(const Duration(seconds: 1));
 
       expect(focusInEditor(), isTrue, reason: 'the selector kept focus');
-      await _finish(tester);
-    }, variant: _desktop);
-
-    testWidgets('clicking into a ${mode.label} note takes focus from the '
-        'type selector', (tester) async {
-      final notepad = await _pumpApp(tester);
-      final note = notepad.selected!;
-      notepad.setMode(note, mode);
-      await _settle(tester);
-
-      focusSelector(tester);
-      await tester.pump();
-      expect(focusInEditor(), isFalse);
-
-      await tester.tap(
-        find.byWidgetPredicate(
-          (widget) => const {
-            'QuillEditor',
-            'CodeEditor',
-          }.contains(widget.runtimeType.toString()),
-        ),
-      );
-      await _settle(tester);
-      expect(focusInEditor(), isTrue, reason: 'the click left focus elsewhere');
-
-      if (mode == NoteMode.rich) {
-        debugPrint(
-          'Selection after click: ${tester.widget<quill.QuillEditor>(find.byType(quill.QuillEditor)).controller.selection}',
-        );
-      }
-      final before = note.text;
-      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
-      await _settle(tester);
-      expect(note.text.length, before.length - 1);
+      await deleteFirstCharacter(tester);
+      expect(note.text, isNot(contains('Shopping')));
       await _finish(tester);
     }, variant: _desktop);
   }
 
-  testWidgets('a click into a Rich note, then Backspace', (tester) async {
+  testWidgets('Backspace works after clicking into a Rich note', (
+    tester,
+  ) async {
     final notepad = await _pumpApp(tester);
     final note = notepad.selected!;
     notepad.setMode(note, NoteMode.rich);
     await _settle(tester);
-    final editor = find.byType(quill.QuillEditor);
-    final controller = tester.widget<quill.QuillEditor>(editor).controller;
-    debugPrint(
-      'Before click: ${controller.selection} '
-      'length ${controller.document.length}',
-    );
+    focusSelector(tester);
+    await _settle(tester);
 
-    await tester.tapAt(tester.getTopLeft(editor) + const Offset(60, 30));
-    await _settle(tester);
-    debugPrint('After click: ${controller.selection} focus ${focusInEditor()}');
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await _settle(tester);
-    debugPrint('After arrow: ${controller.selection}');
-    final before = note.text;
-    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
-    await _settle(tester);
-    debugPrint(
-      'After Backspace: ${controller.selection} '
-      'text ${note.text.length} was ${before.length}',
+    // Click at the start of the first line.
+    final editor = find.byType(quill.QuillEditor);
+    await tester.tapAt(
+      tester.getTopLeft(editor) + const Offset(40, 20),
+      kind: PointerDeviceKind.mouse,
     );
-    expect(note.text.length, before.length - 1);
+    await _settle(tester);
+    expect(focusInEditor(), isTrue);
+
+    await deleteFirstCharacter(tester);
+    expect(note.text, isNot(contains('Shopping')));
+    expect(note.text, contains('hopping list'));
     await _finish(tester);
   }, variant: _desktop);
 }
