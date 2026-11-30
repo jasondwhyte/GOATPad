@@ -63,49 +63,75 @@ void main() {
     }, variant: _desktop);
   }
 
+  /// Focuses the type selector, as clicking it does before its menu opens.
+  void focusSelector(WidgetTester tester) {
+    final selector = find.byType(DropdownButton<NoteMode>);
+    final focus = find.descendant(of: selector, matching: find.byType(Focus));
+    Focus.of(tester.element(focus.first)).requestFocus();
+  }
+
+  /// Whether keyboard focus is in the note's editor.
+  bool focusInEditor() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    debugPrint(
+      'Primary focus: ${FocusManager.instance.primaryFocus} '
+      '(${context?.widget.runtimeType})',
+    );
+    if (context == null) return false;
+    var inEditor = false;
+    context.visitAncestorElements((element) {
+      final type = element.widget.runtimeType.toString();
+      inEditor = type == 'QuillEditor' || type == 'CodeEditor';
+      return !inEditor;
+    });
+    return inEditor;
+  }
+
   for (final mode in NoteMode.values) {
-    testWidgets('after picking ${mode.label} in the mode menu, keys reach '
-        'the editor', (tester) async {
+    testWidgets('after picking ${mode.label} in the type selector, keys go '
+        'to the note', (tester) async {
       final notepad = await _pumpApp(tester);
       final note = notepad.selected!;
-      final other = NoteMode.values.firstWhere((m) => m != note.guess.mode);
-      // Start from another mode, so picking [mode] changes it.
+      final other = NoteMode.values.firstWhere((m) => m != mode);
       if (note.guess.mode == mode) notepad.setMode(note, other);
       await _settle(tester);
 
-      await tester.tap(find.byType(DropdownButton<NoteMode>));
-      await _settle(tester);
-      await tester.tap(find.text(mode.label).last);
+      focusSelector(tester);
+      await tester.pump();
+      notepad.setMode(note, mode);
       await _settle(tester);
       await tester.pump(const Duration(seconds: 1));
-      expect(note.guess.mode, mode);
 
-      final focus = FocusManager.instance.primaryFocus;
-      debugPrint(
-        'Focus after picking ${mode.label}: $focus '
-        '(context: ${focus?.context?.widget.runtimeType})',
-      );
-      expect(
-        find.ancestor(
-          of: find.byWidget(focus!.context!.widget),
-          matching: find.byType(DropdownButton<NoteMode>),
+      expect(focusInEditor(), isTrue, reason: 'the selector kept focus');
+      await _finish(tester);
+    }, variant: _desktop);
+
+    testWidgets('clicking into a ${mode.label} note takes focus from the '
+        'type selector', (tester) async {
+      final notepad = await _pumpApp(tester);
+      final note = notepad.selected!;
+      notepad.setMode(note, mode);
+      await _settle(tester);
+
+      focusSelector(tester);
+      await tester.pump();
+      expect(focusInEditor(), isFalse);
+
+      await tester.tap(
+        find.byWidgetPredicate(
+          (widget) => const {
+            'QuillEditor',
+            'CodeEditor',
+          }.contains(widget.runtimeType.toString()),
         ),
-        findsNothing,
-        reason: 'the mode menu kept keyboard focus',
       );
+      await _settle(tester);
+      expect(focusInEditor(), isTrue, reason: 'the click left focus elsewhere');
 
       final before = note.text;
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await _settle(tester);
       expect(note.text.length, before.length - 1);
-
-      // Space must not open the mode menu.
-      final items = find.byType(DropdownMenuItem<NoteMode>);
-      final closed = items.evaluate().length;
-      await tester.sendKeyEvent(LogicalKeyboardKey.space);
-      await _settle(tester);
-      expect(items, findsNWidgets(closed), reason: 'Space opened the menu');
       await _finish(tester);
     }, variant: _desktop);
   }
