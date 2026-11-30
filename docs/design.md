@@ -91,7 +91,10 @@ paste into a new note:
 Language detection scans only the first 8,000 characters, and exact JSON
 parsing is skipped above 1 MB in favor of checking how the text opens and
 closes, so a huge paste stays instant.
-The mode shows in the status bar and one click changes it.
+The mode shows in the status bar and one click changes it. The status-bar
+selectors never take the keyboard, and a click on them counts as a click
+inside the editor, so typing stays with the note; the cost is that Tab
+doesn't reach them.
 
 `suggestName` (`lib/src/notes/name_suggester.dart`) fills an editable title
 field with no popup: the first line for prose and Markdown, a leading comment

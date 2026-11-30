@@ -2,6 +2,13 @@
 
 Each release's notes on GitHub come from its section here.
 
+## Unreleased
+
+- **Backspace and Space work after using the type selector.** Clicking the
+  note type or language at the bottom took the keyboard away from the note,
+  so Backspace did nothing and Space opened the menu again. The keyboard
+  now stays with the note.
+
 ## 0.1.1
 
 - **Google Drive sync with no setup.** GPad now comes with its own Google
