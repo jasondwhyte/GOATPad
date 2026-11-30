@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:goatpad/src/app.dart';
 import 'package:goatpad/src/notepad/notepad.dart';
@@ -128,6 +129,11 @@ void main() {
       await _settle(tester);
       expect(focusInEditor(), isTrue, reason: 'the click left focus elsewhere');
 
+      if (mode == NoteMode.rich) {
+        debugPrint(
+          'Selection after click: ${tester.widget<quill.QuillEditor>(find.byType(quill.QuillEditor)).controller.selection}',
+        );
+      }
       final before = note.text;
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await _settle(tester);
@@ -135,4 +141,33 @@ void main() {
       await _finish(tester);
     }, variant: _desktop);
   }
+
+  testWidgets('a click into a Rich note, then Backspace', (tester) async {
+    final notepad = await _pumpApp(tester);
+    final note = notepad.selected!;
+    notepad.setMode(note, NoteMode.rich);
+    await _settle(tester);
+    final editor = find.byType(quill.QuillEditor);
+    final controller = tester.widget<quill.QuillEditor>(editor).controller;
+    debugPrint(
+      'Before click: ${controller.selection} '
+      'length ${controller.document.length}',
+    );
+
+    await tester.tapAt(tester.getTopLeft(editor) + const Offset(60, 30));
+    await _settle(tester);
+    debugPrint('After click: ${controller.selection} focus ${focusInEditor()}');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await _settle(tester);
+    debugPrint('After arrow: ${controller.selection}');
+    final before = note.text;
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await _settle(tester);
+    debugPrint(
+      'After Backspace: ${controller.selection} '
+      'text ${note.text.length} was ${before.length}',
+    );
+    expect(note.text.length, before.length - 1);
+    await _finish(tester);
+  }, variant: _desktop);
 }
