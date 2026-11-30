@@ -40,6 +40,13 @@ jobs:
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
+      - name: TEMPORARY - the new tests against main's code, then with the fix
+        run: |
+          git show HEAD:lib/src/ui/notepad_screen.dart > $RUNNER_TEMP/fixed.dart
+          curl -sL https://raw.githubusercontent.com/jasondwhyte/GOATPad/529127bb5376e173e192ee97f50f05b5c7a7c7af/lib/src/ui/notepad_screen.dart > lib/src/ui/notepad_screen.dart
+          flutter test test/ui/backspace_test.dart 2>&1 | grep -E '\[E\]|Some tests|All tests' | sort -u | tail -60 || true
+          cp $RUNNER_TEMP/fixed.dart lib/src/ui/notepad_screen.dart
+          set -o pipefail; flutter test test/ui/backspace_test.dart -r expanded 2>&1 | tail -120
       - run: flutter test
       # Only a release or a dry run puts a release together, so the script
       # that does is tested here with stand-in builds.

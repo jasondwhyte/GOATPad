@@ -69,7 +69,7 @@ void main() {
   void focusSelector(WidgetTester tester) {
     final selector = find.byType(DropdownButton<NoteMode>);
     final focus = find.descendant(of: selector, matching: find.byType(Focus));
-    Focus.of(tester.element(focus.first)).requestFocus();
+    tester.widget<Focus>(focus.first).focusNode!.requestFocus();
   }
 
   /// Whether the keyboard goes to the note's editor.
@@ -161,6 +161,85 @@ void main() {
     await deleteFirstCharacter(tester);
     expect(note.text, isNot(contains('Shopping')));
     expect(note.text, contains('hopping list'));
+    await _finish(tester);
+  }, variant: _desktop);
+
+  /// Clicks a status-bar selector with the mouse, as a person would, which
+  /// opens its menu.
+  Future<void> clickSelector(WidgetTester tester, Finder selector) async {
+    await tester.tap(selector, kind: PointerDeviceKind.mouse);
+    await _settle(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  /// The menu can't always fit below a selector at the window's bottom
+  /// edge in a test window, which a debug check reports; the menu still
+  /// opens. Lets these tests ignore just that check.
+  void allowMenuOverflow() {
+    final report = FlutterError.onError;
+    FlutterError.onError = (details) {
+      if ('${details.exception}'.contains('menuLimits')) return;
+      report?.call(details);
+    };
+    addTearDown(() => FlutterError.onError = report);
+  }
+
+  testWidgets('closing the type selector\'s menu gives the keyboard back to '
+      'the note', (tester) async {
+    allowMenuOverflow();
+    final notepad = await _pumpApp(tester);
+    final note = notepad.selected!;
+    notepad.setMode(note, NoteMode.rich);
+    await _settle(tester);
+
+    await clickSelector(tester, find.byType(DropdownButton<NoteMode>));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _settle(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(focusInEditor(), isTrue, reason: 'the selector kept focus');
+    await deleteFirstCharacter(tester);
+    expect(note.text, isNot(contains('Shopping')));
+    await _finish(tester);
+  }, variant: _desktop);
+
+  testWidgets('picking a type with the mouse leaves the keyboard with the '
+      'note', (tester) async {
+    allowMenuOverflow();
+    final notepad = await _pumpApp(tester);
+    final note = notepad.selected!;
+    notepad.setMode(note, NoteMode.plain);
+    await _settle(tester);
+
+    await clickSelector(tester, find.byType(DropdownButton<NoteMode>));
+    await tester.tap(find.text('Rich').last, kind: PointerDeviceKind.mouse);
+    await _settle(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(note.guess.mode, NoteMode.rich);
+
+    expect(focusInEditor(), isTrue, reason: 'the selector kept focus');
+    await deleteFirstCharacter(tester);
+    expect(note.text, isNot(contains('Shopping')));
+    await _finish(tester);
+  }, variant: _desktop);
+
+  testWidgets('the language selector gives the keyboard back too', (
+    tester,
+  ) async {
+    allowMenuOverflow();
+    final notepad = await _pumpApp(tester);
+    final note = notepad.selected!;
+    notepad.setMode(note, NoteMode.code);
+    await _settle(tester);
+
+    await clickSelector(tester, find.byType(DropdownButton<String>));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _settle(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(focusInEditor(), isTrue, reason: 'the selector kept focus');
+    await deleteFirstCharacter(tester);
+    expect(note.text, isNot(contains('Shopping')));
     await _finish(tester);
   }, variant: _desktop);
 }
