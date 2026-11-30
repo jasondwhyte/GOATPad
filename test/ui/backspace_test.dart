@@ -7,9 +7,10 @@ import 'package:goatpad/src/notes/note_mode.dart';
 import 'package:goatpad/src/store/note_store.dart';
 
 /// GPad is a desktop app; flutter_test pretends to be Android otherwise.
-final _desktop = TargetPlatformVariant(
-  {TargetPlatform.linux, TargetPlatform.windows},
-);
+final _desktop = TargetPlatformVariant({
+  TargetPlatform.linux,
+  TargetPlatform.windows,
+});
 
 /// Starts GPad on a fresh in-memory store with one pasted note selected.
 Future<Notepad> _pumpApp(WidgetTester tester) async {
