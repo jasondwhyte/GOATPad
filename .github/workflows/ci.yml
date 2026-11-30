@@ -40,7 +40,6 @@ jobs:
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
-      - run: set -o pipefail; flutter test test/ui/backspace_test.dart -r expanded 2>&1 | tail -150
       - run: flutter test
       # Only a release or a dry run puts a release together, so the script
       # that does is tested here with stand-in builds.
