@@ -172,9 +172,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  /// The menu can't always fit below a selector at the window's bottom
-  /// edge in a test window, which a debug check reports; the menu still
-  /// opens. Lets these tests ignore just that check.
+  /// The status bar sits so near the window's bottom edge that a
+  /// selector's menu runs a few pixels past it, which a debug-only check
+  /// in Flutter's dropdown reports (in the app too, not just here). The
+  /// menu still opens and works, so these tests ignore just that check.
   void allowMenuOverflow() {
     final report = FlutterError.onError;
     FlutterError.onError = (details) {
